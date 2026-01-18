@@ -1,0 +1,105 @@
+---
+- name: Docker Installation and Container Management
+  hosts: all
+  become: yes
+  vars:
+    docker_compose_version: "v2.24.1"
+    install_docker_compose: yes
+
+  tasks:
+    # ---------------------------------
+    # Docker Installation (Ubuntu/Debian)
+    # ---------------------------------
+    - name: Install dependencies (Debian)
+      apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+        state: present
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Add Docker GPG apt Key
+      apt_key:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Add Docker Repository
+      apt_repository:
+        repo: deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install Docker Engine
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    # ---------------------------------
+    # Docker Installation (RHEL/CentOS)
+    # ---------------------------------
+    - name: Install yum-utils
+      yum:
+        name: yum-utils
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Add Docker repo (CentOS)
+      get_url:
+        url: https://download.docker.com/linux/centos/docker-ce.repo
+        dest: /etc/yum.repos.d/docker-ce.repo
+      when: ansible_os_family == "RedHat"
+
+    - name: Install Docker Engine (RedHat)
+      yum:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    # ---------------------------------
+    # Configuration and Usability
+    # ---------------------------------
+    - name: Ensure Docker service is running
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Add current user to docker group
+      user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: yes
+      ignore_errors: yes
+
+    # ---------------------------------
+    # Run a Test Container
+    # ---------------------------------
+    - name: Run Nginx Container
+      docker_container:
+        name: my-nginx
+        image: nginx:alpine
+        state: started
+        restart_policy: always
+        ports:
+          - "8081:80"
+        volumes:
+          - /tmp/html:/usr/share/nginx/html:ro
+      register: docker_result
+
+    - debug:
+        var: docker_result.container.NetworkSettings.IPAddress

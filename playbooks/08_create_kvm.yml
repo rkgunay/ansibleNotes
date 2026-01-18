@@ -1,0 +1,59 @@
+---
+- name: Create KVM Virtual Machine
+  hosts: kvm_hosts
+  become: yes
+  vars:
+    vm_name: "test-vm-01"
+    vm_memory: 2048 # MB
+    vm_cpus: 2
+    vm_disk_size: "20G"
+    vm_iso_path: "/var/lib/libvirt/images/ubuntu-22.04-live-server-amd64.iso"
+    vm_disk_path: "/var/lib/libvirt/images/{{ vm_name }}.qcow2"
+    bridge_interface: "virbr0"
+
+  tasks:
+    - name: Ensure libvirt and qemu packages are installed
+      package:
+        name:
+          - qemu-kvm
+          - libvirt-daemon-system
+          - libvirt-clients
+          - bridge-utils
+          - virtinst
+        state: present
+
+    - name: Start and enable libvirtd service
+      service:
+        name: libvirtd
+        state: started
+        enabled: yes
+
+    - name: Create VM Disk Image
+      command: >
+        qemu-img create -f qcow2 {{ vm_disk_path }} {{ vm_disk_size }}
+      args:
+        creates: "{{ vm_disk_path }}"
+
+    - name: Provision Virtual Machine
+      command: >
+        virt-install
+        --name {{ vm_name }}
+        --ram {{ vm_memory }}
+        --vcpus {{ vm_cpus }}
+        --os-type linux
+        --os-variant ubuntu22.04
+        --disk path={{ vm_disk_path }},format=qcow2
+        --cdrom {{ vm_iso_path }}
+        --network bridge={{ bridge_interface }}
+        --graphics vnc,listen=0.0.0.0
+        --noautoconsole
+      args:
+        creates: "/etc/libvirt/qemu/{{ vm_name }}.xml"
+      
+    - name: List Running VMs
+      command: virsh list --all
+      register: virsh_list
+      changed_when: false
+
+    - debug:
+        var: virsh_list.stdout_lines

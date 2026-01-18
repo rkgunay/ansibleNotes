@@ -1,0 +1,62 @@
+---
+- name: Application Deployment Workflow
+  hosts: webservers
+  become: yes
+  vars:
+    app_repo: "https://github.com/example/my-app.git"
+    app_dir: "/var/www/my-app"
+    venv_dir: "{{ app_dir }}/venv"
+    app_user: "www-data"
+
+  tasks:
+    - name: Install git and python3-venv
+      package:
+        name:
+          - git
+          - python3-venv
+          - python3-pip
+          - acl # Required for become_user to read files
+        state: present
+
+    - name: Ensure Application Directory ownership
+      file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: '0755'
+
+    - name: Clone Application Repository
+      git:
+        repo: "{{ app_repo }}"
+        dest: "{{ app_dir }}"
+        version: main
+        force: yes
+      become_user: "{{ app_user }}"
+      notify: Restart App Service
+
+    # ---------------------------------
+    # Python Example
+    # ---------------------------------
+    - name: Install Dependencies in Virtualenv
+      pip:
+        requirements: "{{ app_dir }}/requirements.txt"
+        virtualenv: "{{ venv_dir }}"
+        virtualenv_command: python3 -m venv
+      become_user: "{{ app_user }}"
+      ignore_errors: yes # Ignore if requirements.txt missing
+
+    # ---------------------------------
+    # Node.js Example (Commented out)
+    # ---------------------------------
+    # - name: Install NPM dependencies
+    #   npm:
+    #     path: "{{ app_dir }}"
+    #   become_user: "{{ app_user }}"
+
+  handlers:
+    - name: Restart App Service
+      service:
+        name: my-app
+        state: restarted
+      ignore_errors: yes

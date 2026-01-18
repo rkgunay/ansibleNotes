@@ -1,0 +1,48 @@
+---
+- name: Linux User and Group Management
+  hosts: all
+  become: yes
+  vars:
+    admin_users:
+      - name: "sysadmin"
+        groups: "wheel"
+        key: "ssh-rsa AAAAB3NzaC1yc2E..."
+    dev_users:
+      - name: "developer1"
+        groups: "docker"
+  
+  tasks:
+    - name: Ensure "admin" group exists
+      group:
+        name: admin
+        state: present
+
+    - name: Create Admin Users
+      user:
+        name: "{{ item.name }}"
+        groups: "{{ item.groups }}"
+        append: yes # Add to groups without removing from others
+        shell: /bin/bash
+        state: present
+      loop: "{{ admin_users }}"
+
+    - name: Add SSH keys for Admin Users
+      authorized_key:
+        user: "{{ item.name }}"
+        state: present
+        key: "{{ item.key }}"
+      loop: "{{ admin_users }}"
+      when: item.key is defined
+
+    - name: Lock root password (security best practice)
+      user:
+        name: root
+        password_lock: yes
+
+    - name: Ensure sudoers allows 'wheel' group passwordless sudo
+      lineinfile:
+        path: /etc/sudoers
+        state: present
+        regexp: '^%wheel'
+        line: '%wheel ALL=(ALL) NOPASSWD: ALL'
+        validate: 'visudo -cf %s'

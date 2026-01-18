@@ -1,0 +1,25 @@
+---
+- name: Cron Job Management
+  hosts: all
+  become: yes
+
+  tasks:
+    - name: Add a daily backup cron job
+      cron:
+        name: "Daily App Backup"
+        minute: "0"
+        hour: "2"
+        job: "/usr/local/bin/backup_script.sh > /var/log/backup.log 2>&1"
+        state: present
+
+    - name: Add a log rotation cron job
+      cron:
+        name: "Rotate Custom Logs"
+        special_time: weekly
+        job: "/usr/sbin/logrotate /etc/logrotate.d/myapp"
+        state: present
+
+    - name: Remove an old deprecated cron job
+      cron:
+        name: "Old Legacy Cleanup"
+        state: absent

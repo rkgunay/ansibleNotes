@@ -1,0 +1,123 @@
+---
+- name: Install Prometheus Exporters
+  hosts: all
+  become: yes
+  vars:
+    node_exporter_ver: "{{ node_exporter_version | default('1.7.0') }}"
+    mysql_exporter_ver: "{{ mysqld_exporter_version | default('0.15.1') }}"
+    install_dir: "/usr/local/bin"
+
+  tasks:
+    # ---------------------------------
+    # Node Exporter Installation
+    # ---------------------------------
+    - name: Create Node Exporter User
+      user:
+        name: node_exporter
+        shell: /bin/false
+        create_home: no
+
+    - name: Download Node Exporter
+      unarchive:
+        src: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_ver }}/node_exporter-{{ node_exporter_ver }}.linux-amd64.tar.gz"
+        dest: "/tmp"
+        remote_src: yes
+
+    - name: Install Node Exporter Binary
+      copy:
+        src: "/tmp/node_exporter-{{ node_exporter_ver }}.linux-amd64/node_exporter"
+        dest: "{{ install_dir }}/node_exporter"
+        mode: '0755'
+        remote_src: yes
+      notify: Restart Node Exporter
+
+    - name: Create Node Exporter Systemd Service
+      copy:
+        dest: /etc/systemd/system/node_exporter.service
+        content: |
+          [Unit]
+          Description=Node Exporter
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          User=node_exporter
+          Group=node_exporter
+          Type=simple
+          ExecStart={{ install_dir }}/node_exporter
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart Node Exporter
+
+    # ---------------------------------
+    # MySQL Exporter Installation
+    # ---------------------------------
+    - name: Create MySQL Exporter User
+      user:
+        name: mysqld_exporter
+        shell: /bin/false
+        create_home: no
+      when: "'dbservers' in group_names"
+
+    - name: Download MySQL Exporter
+      unarchive:
+        src: "https://github.com/prometheus/mysqld_exporter/releases/download/v{{ mysql_exporter_ver }}/mysqld_exporter-{{ mysql_exporter_ver }}.linux-amd64.tar.gz"
+        dest: "/tmp"
+        remote_src: yes
+      when: "'dbservers' in group_names"
+
+    - name: Install MySQL Exporter Binary
+      copy:
+        src: "/tmp/mysqld_exporter-{{ mysql_exporter_ver }}.linux-amd64/mysqld_exporter"
+        dest: "{{ install_dir }}/mysqld_exporter"
+        mode: '0755'
+        remote_src: yes
+      when: "'dbservers' in group_names"
+      notify: Restart MySQL Exporter
+
+    - name: Configure MySQL Exporter Auth
+      copy:
+        dest: /etc/.mysqld_exporter.cnf
+        owner: mysqld_exporter
+        mode: '0600'
+        content: |
+          [client]
+          user=exporter_user
+          password=secure_password
+      when: "'dbservers' in group_names"
+
+    - name: Create MySQL Exporter Systemd Service
+      copy:
+        dest: /etc/systemd/system/mysqld_exporter.service
+        content: |
+          [Unit]
+          Description=MySQL Exporter
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          User=mysqld_exporter
+          Group=mysqld_exporter
+          Type=simple
+          ExecStart={{ install_dir }}/mysqld_exporter --config.my-cnf /etc/.mysqld_exporter.cnf
+
+          [Install]
+          WantedBy=multi-user.target
+      when: "'dbservers' in group_names"
+      notify: Restart MySQL Exporter
+
+  handlers:
+    - name: Restart Node Exporter
+      systemd:
+        name: node_exporter
+        state: restarted
+        daemon_reload: yes
+        enabled: yes
+
+    - name: Restart MySQL Exporter
+      systemd:
+        name: mysqld_exporter
+        state: restarted
+        daemon_reload: yes
+        enabled: yes

@@ -1,0 +1,55 @@
+---
+- name: Database Initialization (MySQL/MariaDB)
+  hosts: dbservers
+  become: yes
+  vars:
+    root_password: "root_secure_password"
+    db_name: "app_db"
+    db_user: "app_user"
+    db_pass: "app_password"
+
+  tasks:
+    - name: Install MySQL/MariaDB packages
+      package:
+        name:
+          - mariadb-server
+          - python3-pymysql # Required module for Ansible mysql modules
+        state: present
+
+    - name: Ensure MariaDB is running
+      service:
+        name: mariadb
+        state: started
+        enabled: yes
+
+    # Note: Dealing with initial root password can be tricky.
+    # This assumes a fresh install with no root password or ~/.my.cnf already set up.
+    
+    - name: Create Application Database
+      mysql_db:
+        name: "{{ db_name }}"
+        state: present
+        login_unix_socket: /var/run/mysqld/mysqld.sock # Use socket for local root
+      
+    - name: Create Application User
+      mysql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_pass }}"
+        priv: "{{ db_name }}.*:ALL"
+        host: "%" # Allow remote connections
+        state: present
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+
+    - name: Ensure MySQL binds to all interfaces (for remote access)
+      lineinfile:
+        path: /etc/mysql/mariadb.conf.d/50-server.cnf
+        regexp: '^bind-address'
+        line: 'bind-address = 0.0.0.0'
+      notify: Restart MariaDB
+      ignore_errors: yes # Path might differ on distros
+
+  handlers:
+    - name: Restart MariaDB
+      service:
+        name: mariadb
+        state: restarted

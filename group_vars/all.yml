@@ -1,0 +1,23 @@
+---
+# General settings
+app_env: "production"
+
+# Tomcat settings
+tomcat_home: "/opt/tomcat"
+tomcat_service_name: "tomcat"
+tomcat_user: "tomcat"
+tomcat_group: "tomcat"
+tomcat_http_port: 8080
+tomcat_https_port: 8443
+
+# SSL settings
+ssl_cert_path: "/etc/ssl/certs"
+ssl_key_path: "/etc/ssl/private"
+ssl_domain_name: "example.com"
+
+# Exporter versions
+node_exporter_version: "1.7.0"
+mysqld_exporter_version: "0.15.1"
+
+# Backup settings
+backup_dir: "/var/backups/ansible_managed"

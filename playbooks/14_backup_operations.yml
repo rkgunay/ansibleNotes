@@ -1,0 +1,29 @@
+---
+- name: Remote Backup and Fetch
+  hosts: all
+  become: yes
+  vars:
+    backup_src: "/var/www/html"
+    backup_dest: "/var/backups/daily"
+    local_storage: "./backups/{{ inventory_hostname }}"
+
+  tasks:
+    - name: Ensure remote backup directory exists
+      file:
+        path: "{{ backup_dest }}"
+        state: directory
+        mode: '0700'
+
+    - name: Create a compressed archive of the app data
+      archive:
+        path: "{{ backup_src }}"
+        dest: "{{ backup_dest }}/backup_{{ ansible_date_time.date }}.tar.gz"
+        format: gz
+      ignore_errors: yes # Ignore if src doesn't exist for demo
+
+    - name: Fetch the backup from remote to local control node
+      fetch:
+        src: "{{ backup_dest }}/backup_{{ ansible_date_time.date }}.tar.gz"
+        dest: "{{ local_storage }}/"
+        flat: yes
+      when: ansible_os_family == "Debian" or ansible_os_family == "RedHat"

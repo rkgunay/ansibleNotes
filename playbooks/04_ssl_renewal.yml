@@ -1,0 +1,57 @@
+---
+- name: SSL Certificate Renewal
+  hosts: webservers
+  become: yes
+  vars:
+    domain: "example.com"
+    cert_file: "/etc/ssl/certs/{{ domain }}.crt"
+    key_file: "/etc/ssl/private/{{ domain }}.key"
+    new_cert_source: "./certs/{{ domain }}_new.crt"
+    new_key_source: "./certs/{{ domain }}_new.key"
+
+  tasks:
+    - name: Create backup directory
+      file:
+        path: "/var/backups/ssl"
+        state: directory
+        mode: '0700'
+
+    - name: Backup existing certificate
+      copy:
+        src: "{{ cert_file }}"
+        dest: "/var/backups/ssl/{{ domain }}.crt_{{ ansible_date_time.iso8601 }}"
+        remote_src: yes
+      ignore_errors: yes
+
+    - name: Backup existing private key
+      copy:
+        src: "{{ key_file }}"
+        dest: "/var/backups/ssl/{{ domain }}.key_{{ ansible_date_time.iso8601 }}"
+        remote_src: yes
+        mode: '0600'
+      ignore_errors: yes
+
+    - name: Copy new certificate
+      copy:
+        src: "{{ new_cert_source }}"
+        dest: "{{ cert_file }}"
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Reload Web Server
+
+    - name: Copy new private key
+      copy:
+        src: "{{ new_key_source }}"
+        dest: "{{ key_file }}"
+        owner: root
+        group: root
+        mode: '0600'
+      notify: Reload Web Server
+
+  handlers:
+    - name: Reload Web Server
+      service:
+        name: nginx
+        state: reloaded
+      ignore_errors: yes # Ignore if nginx is not installed/running

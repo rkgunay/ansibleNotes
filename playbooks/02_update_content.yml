@@ -1,0 +1,49 @@
+---
+- name: Update File Content Examples
+  hosts: all
+  gather_facts: yes
+  vars:
+    target_file: "/tmp/ansible_demo/config.ini"
+
+  tasks:
+    - name: Ensure target file exists with dummy content
+      copy:
+        dest: "{{ target_file }}"
+        content: |
+          [section1]
+          key1=value1
+          key2=old_value
+          
+          [section2]
+          feature_x=disabled
+      
+    - name: Ensure a specific line exists (LineInFile)
+      lineinfile:
+        path: "{{ target_file }}"
+        regexp: '^key1='
+        line: 'key1=updated_value'
+        state: present
+        backup: yes
+
+    - name: Comment out a line
+      lineinfile:
+        path: "{{ target_file }}"
+        regexp: '^(key2=.*)'
+        line: '#\1'
+        backrefs: yes
+
+    - name: Add a block of text if missing (BlockInFile)
+      blockinfile:
+        path: "{{ target_file }}"
+        block: |
+          # Added by Ansible
+          [new_section]
+          new_key=new_value
+          api_endpoint=https://api.example.com
+        marker: "# {mark} ANSIBLE MANAGED BLOCK"
+
+    - name: Replace multiple occurrences (Replace)
+      replace:
+        path: "{{ target_file }}"
+        regexp: 'disabled'
+        replace: 'enabled'

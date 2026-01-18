@@ -1,0 +1,33 @@
+---
+- name: Service Management Examples
+  hosts: all
+  become: yes
+
+  tasks:
+    - name: Ensure Nginx is installed
+      package:
+        name: nginx
+        state: present
+
+    - name: Enable and Start Nginx Service
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Restart Nginx forcefully
+      service:
+        name: nginx
+        state: restarted
+
+    - name: Reload Nginx (Configuration reload without downtime)
+      service:
+        name: nginx
+        state: reloaded
+
+    - name: Stop a service (e.g., stopping postfix if not needed)
+      service:
+        name: postfix
+        state: stopped
+        enabled: no
+      ignore_errors: yes

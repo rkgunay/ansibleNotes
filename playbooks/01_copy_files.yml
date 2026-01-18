@@ -1,0 +1,42 @@
+---
+- name: Copy Files and Directories Example
+  hosts: all
+  gather_facts: no
+  vars:
+    src_dir: "./files"
+    dest_dir: "/tmp/ansible_demo"
+  
+  tasks:
+    - name: Ensure destination directory exists
+      file:
+        path: "{{ dest_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Copy a single configuration file
+      copy:
+        src: "{{ src_dir }}/example.conf"
+        dest: "{{ dest_dir }}/example.conf"
+        owner: root
+        group: root
+        mode: '0644'
+        backup: yes
+      ignore_errors: yes # Ignore if src file doesn't exist for demo purposes
+
+    - name: Synchronize a whole directory (efficient for large dirs)
+      # Requires rsync to be installed on both local and remote
+      synchronize:
+        src: "{{ src_dir }}/assets/"
+        dest: "{{ dest_dir }}/assets/"
+        archive: yes
+        delete: yes # Deletes files in dest that aren't in src
+      when: inventory_hostname in groups['webservers']
+      ignore_errors: yes
+
+    - name: Copy file content directly from variable
+      copy:
+        content: |
+          This file was created by Ansible.
+          Host: {{ inventory_hostname }}
+          Time: {{ ansible_date_time.iso8601 | default('NOW') }}
+        dest: "{{ dest_dir }}/dynamic_content.txt"

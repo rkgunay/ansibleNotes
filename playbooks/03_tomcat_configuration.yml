@@ -1,0 +1,51 @@
+---
+- name: Configure Tomcat Server
+  hosts: tomcat_servers
+  become: yes
+  vars:
+    server_xml: "{{ tomcat_home }}/conf/server.xml"
+
+  tasks:
+    - name: Check if Tomcat is installed
+      stat:
+        path: "{{ server_xml }}"
+      register: tomcat_config
+
+    - name: Backup server.xml before changes
+      copy:
+        src: "{{ server_xml }}"
+        dest: "{{ server_xml }}.bak.{{ ansible_date_time.iso8601 }}"
+        remote_src: yes
+      when: tomcat_config.stat.exists
+
+    - name: Update HTTP Port in server.xml
+      xml:
+        path: "{{ server_xml }}"
+        xpath: "/Server/Service/Connector[@port='8080']"
+        attribute: port
+        value: "{{ tomcat_http_port }}"
+      notify: Restart Tomcat
+      when: tomcat_config.stat.exists and false # Disable for now as lxml might be needed
+
+    # Alternative method using lineinfile (Simpler if XML module deps are missing)
+    - name: Update HTTP Port (Regex method)
+      replace:
+        path: "{{ server_xml }}"
+        regexp: 'Connector port="8080"'
+        replace: 'Connector port="{{ tomcat_http_port }}"'
+      notify: Restart Tomcat
+      when: tomcat_config.stat.exists
+
+    - name: Ensure connection timeout is set
+      replace:
+        path: "{{ server_xml }}"
+        regexp: 'connectionTimeout="20000"'
+        replace: 'connectionTimeout="30000"'
+      notify: Restart Tomcat
+      when: tomcat_config.stat.exists
+
+  handlers:
+    - name: Restart Tomcat
+      service:
+        name: "{{ tomcat_service_name }}"
+        state: restarted
